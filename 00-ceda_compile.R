@@ -146,13 +146,27 @@ ceda_all$term[ceda_all$term == "FUll"] <- "Full"
 ceda_all <- ceda_all %>%
   mutate(month = lubridate::month(date))
 tabyl(ceda_all$month) # worked for all of them
-ceda_all$date <- lubridate::ymd_hms(ceda_all$date)
-ceda_all$date <- lubridate::date(ceda_all$date) # to take out hms from some places
-summary(ceda_all$date) # from 1995 to 2021
+# date is read in as POSIXct (UTC) for all years; convert directly to Date.
+# (previously used lubridate::ymd_hms(), which returns NA for midnight-only
+# timestamps in newer lubridate versions, wiping out all dates)
+ceda_all$date <- as.Date(ceda_all$date, tz = "UTC")
+summary(ceda_all$date) # from 1995 to 2025
 
 # 1995 also missing recoded office name and office num:
 ceda_all$recode_offname[ceda_all$year==1995] <- ceda_all$office[ceda_all$year==1995]
 
+
+# some years (2017, 2021-2024) have the numeric recode_office code but no
+# recode_offname column; fill names from codes (mapping verified as consistent
+# in years that have both) so the case_when below doesn't wipe the codes to NA:
+ceda_all <- ceda_all %>%
+  mutate(recode_offname = coalesce(recode_offname, case_when(
+    recode_office == 1 ~ "COUNTY SUPERVISOR",
+    recode_office == 2 ~ "CITY COUNCIL",
+    recode_office == 3 ~ "SCHOOL BOARD",
+    recode_office == 4 ~ "CSD/CSA DIRECTOR",
+    recode_office == 5 ~ "OTHER COUNTY OFFICE",
+    recode_office == 6 ~ "OTHER CITY OFFICE")))
 
 ## some office names need better grouping:
 ceda_all <- ceda_all %>%
@@ -211,4 +225,4 @@ ceda_all <- ceda_all %>%
 
 #### Output data ####
 # write_csv(ceda_all,"ceda_allcandidates_1995-2020.csv")
-write_rds(ceda_all,"ceda_allcandidates_1995-2024.rds",compress = "gz")
+write_rds(ceda_all,"ceda_allcandidates_1995-2025.rds",compress = "gz")
