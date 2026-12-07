@@ -133,6 +133,11 @@ ceda_all <- ceda_all %>%
 ceda_all$incumb[ceda_all$incumb == "Yes"] <- "Y"
 ceda_all$incumb[ceda_all$incumb == "No"] <- "N"
 
+## recoding elected var: 1995 uses Yes/No, all other years use 1 (elected),
+## 2 (not elected), 3 (runoff):
+ceda_all$elected[ceda_all$elected == "Yes"] <- "1"
+ceda_all$elected[ceda_all$elected == "No"] <- "2"
+
 ## recoding term variable:
 ceda_all$term[ceda_all$term == "FUll"] <- "Full"
 
@@ -151,6 +156,28 @@ tabyl(ceda_all$month) # worked for all of them
 # timestamps in newer lubridate versions, wiping out all dates)
 ceda_all$date <- as.Date(ceda_all$date, tz = "UTC")
 summary(ceda_all$date) # from 1995 to 2025
+
+# 1995 has no race ID; construct one (format 1995#####, like 199600001 in other years).
+# Races are grouped by county/jurisdiction/date/place/office/area/term. Where
+# area is missing, separate races can share that key (e.g. Acton-Agua Dulce
+# Unified 1995 has three short-term races), so a group is split by totvotes when
+# that makes every subgroup's size equal its cand_number. Inglewood 1995 city
+# council races are regrouped in 01-ceda_fixes.R after their district is fixed.
+idx95 <- which(ceda_all$year == 1995)
+ceda95 <- ceda_all[idx95, ] %>%
+  mutate(row_order = row_number()) %>%
+  group_by(co, jur, date, place, office, area, term) %>%
+  mutate(base_grp = cur_group_id(),
+         base_ok = n() == first(cand_number) & n_distinct(cand_number) == 1) %>%
+  group_by(base_grp, totvotes) %>%
+  mutate(sub_ok = n() == first(cand_number) & n_distinct(cand_number) == 1) %>%
+  group_by(base_grp) %>%
+  mutate(split = !first(base_ok) & all(sub_ok)) %>%
+  ungroup() %>%
+  mutate(grp_key = ifelse(split, paste(base_grp, totvotes), as.character(base_grp))) %>%
+  arrange(row_order)
+ceda_all$race_id[idx95] <- 1995e5 + match(ceda95$grp_key, unique(ceda95$grp_key))
+rm(idx95, ceda95)
 
 # 1995 also missing recoded office name and office num:
 ceda_all$recode_offname[ceda_all$year==1995] <- ceda_all$office[ceda_all$year==1995]

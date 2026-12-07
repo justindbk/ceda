@@ -173,6 +173,11 @@ ceda$area[which(ceda$place=="INGLEWOOD" & ceda$date=="1995-04-04" & ceda$office=
 ceda$area[which(ceda$place=="INGLEWOOD" & ceda$date=="1995-04-04" & ceda$office=="CITY COUNCIL" & ceda$last=="Stevens")] <- 3
 ceda$area[which(ceda$place=="INGLEWOOD" & ceda$date=="1995-04-04" & ceda$office=="CITY COUNCIL" & ceda$last=="Bueno-Flores")] <- 3
 ceda$term[which(ceda$place=="INGLEWOOD" & ceda$date=="1995-04-04" & ceda$office=="CITY COUNCIL")] <- "Full"
+# regroup constructed 1995 race_ids now that district is known:
+inglewood95 <- ceda$place=="INGLEWOOD" & ceda$date=="1995-04-04" & ceda$office=="CITY COUNCIL"
+ceda$race_id[which(inglewood95 & ceda$area=="3")] <- ceda$race_id[which(inglewood95 & ceda$last=="Fernandez")]
+ceda$race_id[which(inglewood95 & ceda$area=="4")] <- ceda$race_id[which(inglewood95 & ceda$last=="Hardeman")]
+rm(inglewood95)
 
 # Lincoln City Treasurer in 1996 - only one candidate, who apparently wasn't elected?
 #   no data online - called Placer County elections office on 4/29/22
@@ -443,6 +448,20 @@ mariposa06_add <- data.frame(record_id=c(990000002),
                              elected="1",rvotes=1,checkrunoff=0
 )
 ceda <- bind_rows(ceda,mariposa06_add)
+
+# Kern County Sheriff 2018 primary: percent column holds the elected codes (1, 2)
+#   instead of vote shares; recompute from votes/totvotes. Candidate last name
+#   also misspelled. Reported in GitHub issue #2.
+kern18 <- which(ceda$record_id %in% c(201800283, 201800284))
+ceda$percent[kern18] <- ceda$votes[kern18] / ceda$totvotes[kern18]
+ceda$last[which(ceda$record_id==201800284)] <- "Youngblood" # was "Yougblood"
+rm(kern18)
+
+# Heber School Board 1995: percent values garbled (two above 1); candidate votes
+#   sum exactly to totvotes, so recompute from votes/totvotes
+heber95 <- which(ceda$place=="Heber" & ceda$year==1995 & ceda$office=="School Board")
+ceda$percent[heber95] <- ceda$votes[heber95] / ceda$totvotes[heber95]
+rm(heber95)
 
 
 
